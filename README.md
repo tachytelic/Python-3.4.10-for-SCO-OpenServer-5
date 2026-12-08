@@ -169,10 +169,25 @@ small changes:
    fine for hash randomization (which is all CPython uses it for at
    startup); it would NOT be acceptable for cryptographic use.
 
-The build script also makes two post-configure tweaks: disabling
+The build script also makes three post-configure tweaks: disabling
 `HAVE_KQUEUE` in `pyconfig.h` (SCO has `<sys/event.h>` but not the
-full kqueue API) and replacing `-std=c99` with `-std=gnu99` in the
-Makefile (strict C99 hides POSIX declarations like `struct sigaction`).
+full kqueue API), replacing `-std=c99` with `-std=gnu99` in the
+Makefile (strict C99 hides POSIX declarations like `struct sigaction`),
+and disabling `HAVE_WCSFTIME`.
+
+That last one is a platform fact worth knowing before building anything
+else here. `configure` finds `wcsftime()` in OpenServer's libc, and
+`time_strftime()` then uses it in place of `strftime()`. SCO's `wcsftime`
+returns 0 for most real format strings, and CPython turns a 0 return into
+an empty string rather than an error, so `time.strftime` and
+`datetime.strftime` silently produce nothing for most of what anyone
+would write: `"%Y"` gives `"2026"` but `"%Y-%m-%d"` and `"%H:%M"` both
+give `""`. libc's `strftime` is correct for the same formats against the
+same `struct tm`, so this is `wcsftime` alone, and CPython itself does
+the same undefine for Windows over a narrower fault of the same kind.
+**The prebuilt 3.4.10 tarball does not have this defect**, verified over
+29 format strings, but a fresh build from this script would without the
+tweak.
 
 ## Repository layout
 

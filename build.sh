@@ -77,14 +77,25 @@ CPPFLAGS="-I/usr/local/include -I/usr/local/ssl/include" \
 LDFLAGS="-L/usr/local/lib -L/usr/local/ssl/lib" \
 ./configure --prefix="$SCRIPT_DIR/py_install" --without-pymalloc
 
-# Two post-configure tweaks:
+# Three post-configure tweaks:
 # 1. Disable HAVE_KQUEUE — SCO has <sys/event.h> from some package but the
 #    kqueue API is incomplete; without this, Modules/selectmodule.c won't
 #    compile and the select extension is silently dropped.
 # 2. Replace -std=c99 with -std=gnu99 — strict C99 mode hides POSIX
 #    declarations like struct sigaction on SCO's headers.
+# 3. Disable HAVE_WCSFTIME. configure finds wcsftime() in OpenServer's libc
+#    and time_strftime() then uses it in place of strftime(). SCO's
+#    wcsftime returns 0 for most real format strings, and CPython turns a 0
+#    return into an empty string with no error, so time.strftime and
+#    datetime.strftime silently produce nothing for most of what anyone
+#    would write: "%Y" gives "2026" but "%Y-%m-%d" and "%H:%M" give "".
+#    The prebuilt 3.4.10 tarball does not have this defect, but a fresh
+#    build from this script would without this tweak.  CPython itself does
+#    the same for Windows in Modules/timemodule.c.
 echo "Post-configure tweaks..."
 sed "s|^#define HAVE_KQUEUE 1\$|/* #undef HAVE_KQUEUE */|" pyconfig.h > pyconfig.h.new
+mv pyconfig.h.new pyconfig.h
+sed "s|^#define HAVE_WCSFTIME 1\$|/* #undef HAVE_WCSFTIME */|" pyconfig.h > pyconfig.h.new
 mv pyconfig.h.new pyconfig.h
 sed "s|-std=c99|-std=gnu99|g" Makefile > Makefile.new
 mv Makefile.new Makefile
